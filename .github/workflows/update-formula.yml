@@ -1,0 +1,35 @@
+name: Update Formula
+
+on:
+  repository_dispatch:
+    types: [update-formula]
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update formula
+        run: |
+          VERSION="${{ github.event.client_payload.version }}"
+          SHA256="${{ github.event.client_payload.sha256 }}"
+
+          echo "Updating formula to v${VERSION} (sha256: ${SHA256})"
+
+          # Update version
+          sed -i "s/version \".*\"/version \"${VERSION}\"/" Formula/shipwright.rb
+
+          # Update URLs
+          sed -i "s|/download/v[^/]*/|/download/v${VERSION}/|g" Formula/shipwright.rb
+
+          # Update all sha256 values
+          sed -i "s/sha256 \"[a-f0-9]*\"/sha256 \"${SHA256}\"/g" Formula/shipwright.rb
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Formula/shipwright.rb
+          git commit -m "Update shipwright to v${{ github.event.client_payload.version }}"
+          git push
