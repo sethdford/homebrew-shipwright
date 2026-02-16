@@ -1,22 +1,22 @@
 class Shipwright < Formula
   desc "Orchestrate autonomous Claude Code agent teams in tmux"
   homepage "https://github.com/sethdford/shipwright"
-  version "2.2.0"
+  version "2.2.1"
   license "MIT"
 
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/sethdford/shipwright/releases/download/v#{version}/shipwright-darwin-arm64.tar.gz"
-      sha256 "5344f886e2bd2258710d4a344f9e9f1b67c696b1479a98cf14da3c7722f4f0c7"
+      sha256 "07673197e2fd6c9586dce3e9eb00bc9cf1a397c0cdd2d8404616fe21681e48ec"
     else
       url "https://github.com/sethdford/shipwright/releases/download/v#{version}/shipwright-darwin-x86_64.tar.gz"
-      sha256 "5344f886e2bd2258710d4a344f9e9f1b67c696b1479a98cf14da3c7722f4f0c7"
+      sha256 "07673197e2fd6c9586dce3e9eb00bc9cf1a397c0cdd2d8404616fe21681e48ec"
     end
   end
 
   on_linux do
     url "https://github.com/sethdford/shipwright/releases/download/v#{version}/shipwright-linux-x86_64.tar.gz"
-    sha256 "5344f886e2bd2258710d4a344f9e9f1b67c696b1479a98cf14da3c7722f4f0c7"
+    sha256 "07673197e2fd6c9586dce3e9eb00bc9cf1a397c0cdd2d8404616fe21681e48ec"
   end
 
   depends_on "bash"
