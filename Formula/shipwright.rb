@@ -1,97 +1,55 @@
+# Homebrew formula for Shipwright
+# Tap: sethdford/shipwright
+# Install: brew install sethdford/shipwright/shipwright
+
 class Shipwright < Formula
-  desc "Orchestrate autonomous Claude Code agent teams in tmux"
-  homepage "https://github.com/sethdford/shipwright"
-  version "2.2.1"
+  desc "Self-verifying autonomous software factory with Z3 proofs, RefineAct guards, and SLSA receipts"
+  homepage "https://sethdford.github.io/shipwright"
+  version "19.0.0"
   license "MIT"
 
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/sethdford/shipwright/releases/download/v#{version}/shipwright-darwin-arm64.tar.gz"
-      sha256 "07673197e2fd6c9586dce3e9eb00bc9cf1a397c0cdd2d8404616fe21681e48ec"
+      sha256 "d2bdb957ba68144901e7bcfa0e179d4a1fc09219b6ac196a75c7c4658cb2caa3"
     else
       url "https://github.com/sethdford/shipwright/releases/download/v#{version}/shipwright-darwin-x86_64.tar.gz"
-      sha256 "07673197e2fd6c9586dce3e9eb00bc9cf1a397c0cdd2d8404616fe21681e48ec"
+      sha256 "d2bdb957ba68144901e7bcfa0e179d4a1fc09219b6ac196a75c7c4658cb2caa3"
     end
   end
 
   on_linux do
     url "https://github.com/sethdford/shipwright/releases/download/v#{version}/shipwright-linux-x86_64.tar.gz"
-    sha256 "07673197e2fd6c9586dce3e9eb00bc9cf1a397c0cdd2d8404616fe21681e48ec"
+    sha256 "d2bdb957ba68144901e7bcfa0e179d4a1fc09219b6ac196a75c7c4658cb2caa3"
   end
 
   depends_on "bash"
+  depends_on "bun"
   depends_on "jq"
+  depends_on "sqlite"
   depends_on "tmux"
 
   def install
-    libexec.install "scripts" if Dir.exist?("scripts")
-    libexec.install "templates" if Dir.exist?("templates")
-    libexec.install "tmux" if Dir.exist?("tmux")
-    libexec.install "config" if Dir.exist?("config")
-    (libexec/".claude").install Dir[".claude/agents"] if Dir.exist?(".claude/agents")
-    (libexec/".claude").install Dir[".claude/hooks"] if Dir.exist?(".claude/hooks")
+    # The whole release keeps its layout under libexec: scripts/sw finds everything else beside itself.
+    libexec.install Dir["*"], ".claude"
+    %w[shipwright sw cct].each { |name| bin.install_symlink libexec/"scripts/sw" => name }
 
-    Dir[libexec/"scripts/*.sh"].each { |f| File.chmod(0755, f) }
-    Dir[libexec/"scripts/lib/*.sh"].each { |f| File.chmod(0755, f) } if Dir.exist?(libexec/"scripts/lib")
-
-    (bin/"shipwright").write <<~EOS
-      #!/usr/bin/env bash
-      exec "#{libexec}/scripts/sw" "$@"
-    EOS
-
-    (bin/"sw").write <<~EOS
-      #!/usr/bin/env bash
-      exec "#{libexec}/scripts/sw" "$@"
-    EOS
-
-    (bin/"cct").write <<~EOS
-      #!/usr/bin/env bash
-      exec "#{libexec}/scripts/sw" "$@"
-    EOS
-
-    (share/"shipwright/templates").install Dir["tmux/templates/*.json"] if Dir.exist?("tmux/templates")
-    (share/"shipwright/pipelines").install Dir["templates/pipelines/*.json"] if Dir.exist?("templates/pipelines")
-
-    doc.install Dir["docs/*"] if Dir.exist?("docs")
-
-    if Dir.exist?("completions")
-      bash_completion.install "completions/shipwright.bash" => "shipwright"
-      zsh_completion.install "completions/_shipwright"
-      fish_completion.install "completions/shipwright.fish"
-    end
-  end
-
-  def post_install
-    shipwright_dir = Pathname.new(Dir.home)/".shipwright"
-    templates_dir = shipwright_dir/"templates"
-    pipelines_dir = shipwright_dir/"pipelines"
-
-    templates_dir.mkpath
-    pipelines_dir.mkpath
-
-    (share/"shipwright/templates").children.each do |tpl|
-      dest = templates_dir/tpl.basename
-      FileUtils.cp(tpl, dest) unless dest.exist?
-    end
-
-    (share/"shipwright/pipelines").children.each do |tpl|
-      dest = pipelines_dir/tpl.basename
-      FileUtils.cp(tpl, dest) unless dest.exist?
-    end
+    bash_completion.install_symlink libexec/"completions/shipwright.bash" => "shipwright"
+    zsh_completion.install_symlink libexec/"completions/_shipwright"
+    fish_completion.install_symlink libexec/"completions/shipwright.fish"
   end
 
   def caveats
     <<~EOS
-      Shipwright is installed. Three commands are available:
+      Shipwright is installed. Its commands:
 
         shipwright <command>    Full name
         sw <command>            Short alias
-        cct <command>           Legacy alias
 
       Quick start:
 
+        shipwright init      # copies the templates to ~/.shipwright
         tmux new -s dev
-        shipwright init
         shipwright session my-feature --template feature-dev
 
       Shell completions have been installed for bash, zsh, and fish.
@@ -101,7 +59,8 @@ class Shipwright < Formula
   end
 
   test do
-    assert_match "shipwright", shell_output("#{bin}/shipwright version")
-    assert_match "shipwright", shell_output("#{bin}/sw version")
+    assert_match version.to_s, shell_output("#{bin}/shipwright version")
+    # A TypeScript command: it needs Bun and the bundled CLI, which `version` does not.
+    assert_match "delivery", shell_output("#{bin}/sw capabilities --json")
   end
 end
