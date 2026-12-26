@@ -30,6 +30,10 @@ class Shipwright < Formula
   depends_on "tmux"
 
   def install
+    # The CLI's packages, among them the Claude binary for this machine. A release from before 20.1 has no lockfile.
+    locked = File.exist?("bun.lock") ? ["--frozen-lockfile"] : []
+    system "bun", "install", "--production", "--ignore-scripts", *locked
+
     # The whole release keeps its layout under libexec: scripts/sw finds everything else beside itself.
     libexec.install Dir["*"], ".claude"
     %w[shipwright sw cct].each { |name| bin.install_symlink libexec/"scripts/sw" => name }
@@ -60,7 +64,10 @@ class Shipwright < Formula
 
   test do
     assert_match version.to_s, shell_output("#{bin}/shipwright version")
-    # A TypeScript command: it needs Bun and the bundled CLI, which `version` does not.
+    # A TypeScript command: it needs Bun and the packages, which `version` does not.
     assert_match "delivery", shell_output("#{bin}/sw capabilities --json")
+    # Agents run this binary, and rewriting its library paths would break it.
+    claude = Dir[libexec/"node_modules/@anthropic-ai/claude-agent-sdk-*/claude"].first
+    assert_match(/\d+\.\d+/, shell_output("#{claude} --version"))
   end
 end
