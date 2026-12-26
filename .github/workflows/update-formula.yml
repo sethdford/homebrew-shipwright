@@ -1,35 +1,51 @@
 name: Update Formula
 
+# Shipwright's release sends the version. The formula itself is written and reviewed in the shipwright
+# repository (homebrew/shipwright.rb), so its install steps always match what the release contains.
 on:
   repository_dispatch:
     types: [update-formula]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Released version, such as 20.0.1"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-formula
 
 jobs:
   update:
     runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ github.event.client_payload.version || inputs.version }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Update formula
+      - name: Copy the released formula
         run: |
-          VERSION="${{ github.event.client_payload.version }}"
-          SHA256="${{ github.event.client_payload.sha256 }}"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $VERSION" >&2; exit 1; }
+          gh api -H "Accept: application/vnd.github.raw" \
+            repos/sethdford/shipwright/contents/homebrew/shipwright.rb > Formula/shipwright.rb
+          grep -qxF "  version \"$VERSION\"" Formula/shipwright.rb || {
+            echo "homebrew/shipwright.rb in shipwright is not at $VERSION" >&2
+            exit 1
+          }
 
-          echo "Updating formula to v${VERSION} (sha256: ${SHA256})"
-
-          # Update version
-          sed -i "s/version \".*\"/version \"${VERSION}\"/" Formula/shipwright.rb
-
-          # Update URLs
-          sed -i "s|/download/v[^/]*/|/download/v${VERSION}/|g" Formula/shipwright.rb
-
-          # Update all sha256 values
-          sed -i "s/sha256 \"[a-f0-9]*\"/sha256 \"${SHA256}\"/g" Formula/shipwright.rb
-
-      - name: Commit and push
+      - name: Commit
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/shipwright.rb
-          git commit -m "Update shipwright to v${{ github.event.client_payload.version }}"
-          git push
+          git diff --staged --quiet || git commit -m "Update shipwright to v$VERSION"
+
+      - name: Install it before anyone else does
+        run: .github/check-formula.sh
+
+      - name: Push
+        run: git push
