@@ -30,7 +30,7 @@ class Shipwright < Formula
   depends_on "tmux"
 
   def install
-    # The CLI's packages, among them the Claude binary for this machine. A release from before 20.1 has no lockfile.
+    # The CLI's packages, among them the Claude binary for this machine. Releases up to 20.0.1 have no lockfile.
     locked = File.exist?("bun.lock") ? ["--frozen-lockfile"] : []
     system "bun", "install", "--production", "--ignore-scripts", *locked
 
